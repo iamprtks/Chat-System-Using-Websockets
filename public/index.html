@@ -147,13 +147,13 @@
     const socket = io();
     const messagesDiv = document.getElementById("messages");
     const input = document.getElementById("input");
-    // 👇 Store external handler
+    
     let messageHandler = null;
     let typingTimeout;
     let typingIndicatorTimeout;
     const TYPING_DELAY = 500; // ms
 
-    // 👇 Function you asked for
+   
     socket.on('server:message', (data)=>{
         console.log("message from server", data);
         if(data.text){
@@ -193,7 +193,7 @@
 
         addMessage(text, "sent");
 
-        // 👇 Call your custom handler if attached
+       
         if (messageHandler) {
             messageHandler(text);
         }
