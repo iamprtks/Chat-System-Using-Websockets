@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Chat</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Segoe UI", sans-serif;
+        }
+
+        body {
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+        }
+
+        .chat-container {
+            width: 380px;
+            height: 550px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .chat-header {
+            padding: 15px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: white;
+            background: rgba(0,0,0,0.2);
+            letter-spacing: 1px;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .message {
+            margin: 8px 0;
+            padding: 10px 14px;
+            border-radius: 15px;
+            max-width: 70%;
+            font-size: 14px;
+            line-height: 1.4;
+            animation: fadeIn 0.2s ease;
+        }
+
+        .sent {
+            align-self: flex-end;
+            background: linear-gradient(135deg, #43e97b, #38f9d7);
+            color: #000;
+            border-bottom-right-radius: 5px;
+        }
+
+        .received {
+            align-self: flex-start;
+            background: rgba(255,255,255,0.8);
+            color: #333;
+            border-bottom-left-radius: 5px;
+        }
+
+        .chat-input {
+            display: flex;
+            padding: 10px;
+            background: rgba(0,0,0,0.2);
+            gap: 10px;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 10px 12px;
+            border: none;
+            border-radius: 10px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .chat-input button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #ff9a9e, #fad0c4);
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .chat-input button:hover {
+            transform: scale(1.05);
+            opacity: 0.9;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Scrollbar styling */
+        .chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.3);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="chat-container">
+        <div class="chat-header">✨ Live Chat</div>
+
+        <div class="chat-messages" id="messages"></div>
+        <div id="typing" style="color:white; font-size:12px; padding: 0 15px;"></div>
+
+        <div class="chat-input">
+            <input type="text" id="input" placeholder="Type a message..." />
+            <button onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+    const socket = io();
+    const messagesDiv = document.getElementById("messages");
+    const input = document.getElementById("input");
+    // 👇 Store external handler
+    let messageHandler = null;
+    let typingTimeout;
+    let typingIndicatorTimeout;
+    const TYPING_DELAY = 500; // ms
+
+    // 👇 Function you asked for
+    socket.on('server:message', (data)=>{
+        console.log("message from server", data);
+        if(data.text){
+            addMessage(data.text, 'received')
+        }
+    });
+    const typingDiv = document.getElementById("typing");
+    socket.on('server:user:typing', (data)=>{
+        typingDiv.innerText = "Someone is typing...";
+        clearTimeout(typingIndicatorTimeout);
+
+    // auto-hide after 1s
+    typingIndicatorTimeout = setTimeout(() => {
+        typingDiv.innerText = "";
+    }, 1000);
+    });
+    
+    socket.on("server:stop:typing", () => {
+        typingDiv.innerText = "";
+    });
+
+    function onMessageInput(handlerFn) {
+        messageHandler = handlerFn;
+    }
+
+    function addMessage(text, type) {
+        const msg = document.createElement("div");
+        msg.classList.add("message", type);
+        msg.innerText = text;
+        messagesDiv.appendChild(msg);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function sendMessage() {
+        const text = input.value.trim();
+        if (!text) return;
+
+        addMessage(text, "sent");
+
+        // 👇 Call your custom handler if attached
+        if (messageHandler) {
+            messageHandler(text);
+        }
+
+        input.value = "";
+    }
+
+    input.addEventListener("keypress", function(e) {
+        if (e.key === "Enter") sendMessage();
+    });
+    onMessageInput((message) => {
+        socket.emit('user:message' , { text: message} )
+    });
+    let isTyping = false;
+
+    input.addEventListener("input", () => {
+
+    if (!isTyping) {
+        socket.emit("user:typing");
+        isTyping = true;
+    }
+
+    clearTimeout(typingTimeout);
+
+    typingTimeout = setTimeout(() => {
+        socket.emit("user:stop-typing");
+        isTyping = false;
+    }, 1000);
+});
+
+</script>
+
+</body>
+</html>
